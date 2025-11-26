@@ -1,0 +1,107 @@
+// === RGB LED 腳位 ===
+int rPin = 9;
+int gPin = 10;
+int bPin = 11;
+
+// === 按鈕腳位 ===
+int buttonPin = 2;
+
+// === 按鈕偵測變數 ===
+unsigned long pressStart = 0;
+bool isPressed = false;
+int clickCount = 0;
+unsigned long lastClickTime = 0;
+
+// === 心情系統 ===
+int mood = 60;                    // 心情值（0～100）
+unsigned long lastActionTime = 0; // 最後一次按鍵時間
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(rPin, OUTPUT);
+  pinMode(gPin, OUTPUT);
+  pinMode(bPin, OUTPUT);
+
+  pinMode(buttonPin, INPUT_PULLUP);
+
+  lastActionTime = millis();
+}
+
+// RGB 設色（共陰）
+void setColor(int r, int g, int b) {
+  analogWrite(rPin, r);
+  analogWrite(gPin, g);
+  analogWrite(bPin, b);
+}
+
+void loop() {
+  // === 讀按鈕 ===
+  int state = digitalRead(buttonPin);
+
+  if (state == LOW && !isPressed) {
+    isPressed = true;
+    pressStart = millis();
+  }
+
+  if (state == HIGH && isPressed) {
+    unsigned long pressTime = millis() - pressStart;
+    isPressed = false;
+
+    if (pressTime > 600) {
+      Serial.println("HOLD");   // 撫摸
+      mood += 15;
+      lastActionTime = millis();
+    } 
+    else {
+      clickCount++;
+      lastClickTime = millis();
+    }
+  }
+
+  // 點擊/雙擊判定
+  if (clickCount > 0 && millis() - lastClickTime > 300) {
+
+    if (clickCount == 1) {
+      Serial.println("CLICK");  // 餵食
+      mood += 10;
+    } 
+    else if (clickCount >= 2) {
+      Serial.println("DOUBLE"); // 打擊
+      mood -= 15;
+    }
+
+    lastActionTime = millis();
+    clickCount = 0;
+  }
+
+  // === mood 限制在 0~100 ===
+  if (mood > 100) mood = 100;
+  if (mood < 0) mood = 0;
+
+  // === 放置不動時，心情回到 50 ===
+  if (millis() - lastActionTime > 5000) {  
+    if (mood > 60) mood--;
+    else if (mood <60) mood++;
+    lastActionTime = millis();
+  }
+
+  // === RGB LED 根據心情亮燈 ===
+  if (mood <= 40) {
+    digitalWrite(rPin, LOW);
+     digitalWrite(bPin, HIGH);
+    digitalWrite(gPin, HIGH); 
+     // 紅
+
+  }
+  else if (mood <= 70) {
+    digitalWrite(rPin, LOW);
+     digitalWrite(bPin, HIGH);
+    digitalWrite(gPin,LOW);  // 黃
+  }
+  else {
+  digitalWrite(rPin, HIGH);
+     digitalWrite(bPin, HIGH);
+    digitalWrite(gPin, LOW);     // 綠
+  }
+}
